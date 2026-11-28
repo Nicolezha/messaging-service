@@ -1,28 +1,49 @@
 package com.pragma.powerup.infrastructure.configuration;
 
-import com.pragma.powerup.domain.api.IObjectServicePort;
-import com.pragma.powerup.domain.spi.IObjectPersistencePort;
-import com.pragma.powerup.domain.usecase.ObjectUseCase;
-import com.pragma.powerup.infrastructure.out.jpa.adapter.ObjectJpaAdapter;
-import com.pragma.powerup.infrastructure.out.jpa.mapper.IObjectEntityMapper;
-import com.pragma.powerup.infrastructure.out.jpa.repository.IObjectRepository;
-import lombok.RequiredArgsConstructor;
+import com.pragma.powerup.domain.api.ISmsServicePort;
+import com.pragma.powerup.domain.spi.ISmsSenderPort;
+import com.pragma.powerup.domain.usecase.SmsUseCase;
+import com.pragma.powerup.domain.validation.SmsValidator;
+import com.pragma.powerup.infrastructure.out.sms.LogSmsSenderAdapter;
+import com.pragma.powerup.infrastructure.out.sms.SnsSmsSenderAdapter;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.sns.SnsClient;
 
 @Configuration
-@RequiredArgsConstructor
 public class BeanConfiguration {
-    private final IObjectRepository objectRepository;
-    private final IObjectEntityMapper objectEntityMapper;
 
     @Bean
-    public IObjectPersistencePort objectPersistencePort() {
-        return new ObjectJpaAdapter(objectRepository, objectEntityMapper);
+    @ConditionalOnProperty(name = "sms.provider", havingValue = "log", matchIfMissing = true)
+    public ISmsSenderPort logSmsSenderPort() {
+        return new LogSmsSenderAdapter();
     }
 
     @Bean
-    public IObjectServicePort objectServicePort() {
-        return new ObjectUseCase(objectPersistencePort());
+    @ConditionalOnProperty(name = "sms.provider", havingValue = "sns")
+    public SnsClient snsClient(@Value("${aws.region}") String region) {
+        return SnsClient.builder()
+                .region(Region.of(region))
+                .build();
     }
+
+    @Bean
+    @ConditionalOnProperty(name = "sms.provider", havingValue = "sns")
+    public ISmsSenderPort snsSmsSenderPort(SnsClient snsClient) {
+        return new SnsSmsSenderAdapter(snsClient);
+    }
+
+    @Bean
+    public SmsValidator smsValidator() {
+        return new SmsValidator();
+    }
+
+    @Bean
+    public ISmsServicePort smsServicePort(ISmsSenderPort smsSenderPort, SmsValidator smsValidator) {
+        return new SmsUseCase(smsSenderPort, smsValidator);
+    }
+
 }
