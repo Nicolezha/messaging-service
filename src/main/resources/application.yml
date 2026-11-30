@@ -1,15 +1,15 @@
 server:
-  port: 8081
+  port: 8083
 
-spring:
-  datasource:
-    url: jdbc:mysql://localhost:3307/powerup
-    username: root
-    password: 123456
-
-  jpa:
-    hibernate:
-      ddl-auto: update
-    show-sql: true
 appDescription: "Pragma Powerup"
 appVersion: "1.0.0"
+
+jwt:
+  secret: ${JWT_SECRET}
+
+sms:
+  provider: ${SMS_PROVIDER:log}
+
+aws:
+  region: ${AWS_REGION:us-east-2}
+

@@ -27,19 +27,20 @@ ext {
 	mapstructVersion = "1.6.3"
 	lombokVersion = "1.18.38"
 	lombokMapstructBindingVersion = "0.2.0"
-	mySqlConnectorVersion = "9.2.0"
 	openApiVersion = "2.10.0"
+	jjwtVersion = "0.12.6"
 }
 
 dependencies {
-	implementation "org.springframework.boot:spring-boot-starter-data-jpa:${springBootVersion}"
 	implementation "org.springframework.boot:spring-boot-starter-validation:${springBootVersion}"
 	implementation "org.springframework.boot:spring-boot-starter-web:${springBootVersion}"
+	implementation "org.springframework.boot:spring-boot-starter-security:${springBootVersion}"
+	implementation "io.jsonwebtoken:jjwt-api:${jjwtVersion}"
+	runtimeOnly "io.jsonwebtoken:jjwt-impl:${jjwtVersion}"
+	runtimeOnly "io.jsonwebtoken:jjwt-jackson:${jjwtVersion}"
 	developmentOnly "org.springframework.boot:spring-boot-devtools:${springBootVersion}"
 	testImplementation "org.springframework.boot:spring-boot-starter-test:${springBootVersion}"
 	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
-
-	runtimeOnly "com.mysql:mysql-connector-j:${mySqlConnectorVersion}"
 
 	implementation "org.mapstruct:mapstruct:${mapstructVersion}"
 	compileOnly "org.projectlombok:lombok:${lombokVersion}"
@@ -48,6 +49,9 @@ dependencies {
 	annotationProcessor "org.projectlombok:lombok:${lombokVersion}"
 
 	implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:${openApiVersion}"
+
+	implementation platform('software.amazon.awssdk:bom:2.29.0')
+	implementation 'software.amazon.awssdk:sns'
 }
 
 tasks.named('test') {
@@ -57,3 +61,33 @@ tasks.named('test') {
 test {
 	finalizedBy jacocoTestReport
 }
+
+def jacocoExcludes = [
+		'**/PowerUpApplication*',
+		'**/application/dto/**',
+		'**/application/mapper/**',
+		'**/infrastructure/configuration/**',
+		'**/infrastructure/documentation/**'
+]
+
+jacocoTestReport {
+	dependsOn test
+	classDirectories.setFrom(files(classDirectories.files.collect {
+		fileTree(dir: it, excludes: jacocoExcludes)
+	}))
+}
+
+jacocoTestCoverageVerification {
+	classDirectories.setFrom(jacocoTestReport.classDirectories)
+	violationRules {
+		rule {
+			limit {
+				counter = 'LINE'
+				value = 'COVEREDRATIO'
+				minimum = 0.80
+			}
+		}
+	}
+}
+
+check.dependsOn jacocoTestCoverageVerification
